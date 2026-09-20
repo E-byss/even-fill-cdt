@@ -17,7 +17,7 @@ Requires Blender 4.2 or newer (tested on 5.2).
 1. Edit Mode, Face select.
 2. Select a filled n-gon (4+ vertices). Triangles are skipped.
 3. Sidebar **N → Edit → Even Fill**.
-4. Set **Divisions** (default 8, max 24) and **Topology**.
+4. Set **Divisions** (default 10, max 24) with the − / + buttons or by typing, then **Topology**.
 5. **Even Fill**.
 
 | Topology | Result |

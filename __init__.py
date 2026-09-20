@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Even Fill CDT",
     "author": "E-byss",
-    "version": (1, 3, 0),
+    "version": (1, 4, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > Edit > Even Fill",
     "description": "Fill selected n-gons with even-sized triangles or quads (keeps the outline)",
@@ -15,7 +15,7 @@ from mathutils import Vector
 from mathutils.geometry import delaunay_2d_cdt
 
 # Hard caps — these exist so no slider/default can freeze Blender.
-DEFAULT_DIVISIONS = 8
+DEFAULT_DIVISIONS = 10
 MIN_DIVISIONS = 3
 MAX_DIVISIONS = 24
 MAX_GRID_CANDIDATES = 4096
@@ -228,6 +228,23 @@ def _topology_prop():
     )
 
 
+class MESH_OT_even_fill_cdt_adjust(bpy.types.Operator):
+    bl_idname = "mesh.even_fill_cdt_adjust"
+    bl_label = "Adjust Divisions"
+    bl_description = "Step Divisions up or down"
+    bl_options = {"REGISTER", "INTERNAL"}
+
+    delta: bpy.props.IntProperty(default=1)
+
+    def execute(self, context):
+        scene = context.scene
+        scene.even_fill_cdt_divisions = max(
+            MIN_DIVISIONS,
+            min(MAX_DIVISIONS, scene.even_fill_cdt_divisions + self.delta),
+        )
+        return {"FINISHED"}
+
+
 class MESH_OT_even_fill_cdt(bpy.types.Operator):
     bl_idname = "mesh.even_fill_cdt"
     bl_label = "Even Fill"
@@ -322,11 +339,24 @@ class VIEW3D_PT_even_fill_cdt(bpy.types.Panel):
 
     def draw(self, context):
         layout = self.layout
+        scene = context.scene
+
+        split = layout.split(factor=0.4, align=True)
+        split.label(text="Divisions")
+        row = split.row(align=True)
+        left = row.row(align=True)
+        left.enabled = scene.even_fill_cdt_divisions > MIN_DIVISIONS
+        minus = left.operator("mesh.even_fill_cdt_adjust", text="", icon="REMOVE")
+        minus.delta = -1
+        row.prop(scene, "even_fill_cdt_divisions", text="")
+        right = row.row(align=True)
+        right.enabled = scene.even_fill_cdt_divisions < MAX_DIVISIONS
+        plus = right.operator("mesh.even_fill_cdt_adjust", text="", icon="ADD")
+        plus.delta = 1
+
         layout.use_property_split = True
         layout.use_property_decorate = False
-
-        layout.prop(context.scene, "even_fill_cdt_divisions", slider=True)
-        layout.prop(context.scene, "even_fill_cdt_topology", expand=True)
+        layout.prop(scene, "even_fill_cdt_topology", expand=True)
         layout.separator()
         layout.operator("mesh.even_fill_cdt")
 
@@ -336,6 +366,7 @@ def menu_fn(self, context):
 
 
 classes = (
+    MESH_OT_even_fill_cdt_adjust,
     MESH_OT_even_fill_cdt,
     VIEW3D_PT_even_fill_cdt,
 )
