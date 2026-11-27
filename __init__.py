@@ -1,7 +1,7 @@
 bl_info = {
     "name": "Even Fill CDT",
     "author": "E-byss",
-    "version": (1, 4, 0),
+    "version": (1, 5, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > Edit > Even Fill",
     "description": "Fill selected n-gons with even-sized triangles or quads (keeps the outline)",
@@ -365,9 +365,47 @@ def menu_fn(self, context):
     self.layout.operator(MESH_OT_even_fill_cdt.bl_idname, icon="MESH_DATA")
 
 
+MIN_NGON_VERTS = 5  # F on a 5+ vertex n-gon asks which fill to use
+
+
+class VIEW3D_MT_even_fill_choice(bpy.types.Menu):
+    bl_idname = "VIEW3D_MT_even_fill_choice"
+    bl_label = "Fill N-gon"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.operator("mesh.edge_face_add", text="Normal Fill", icon="MESH_DATA")
+        layout.operator("mesh.even_fill_cdt", text="Even Fill", icon="MOD_LATTICE")
+
+
+class MESH_OT_even_fill_face_choice(bpy.types.Operator):
+    """F key: on a selected 5+ vertex n-gon, choose Normal or Even fill; otherwise Make Face as usual"""
+
+    bl_idname = "mesh.even_fill_face_choice"
+    bl_label = "Make Face / Fill Choice"
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        ob = context.edit_object
+        return ob is not None and ob.type == "MESH"
+
+    def execute(self, context):
+        bm = bmesh.from_edit_mesh(context.edit_object.data)
+        has_ngon = any(f.select and len(f.verts) >= MIN_NGON_VERTS for f in bm.faces)
+        if has_ngon:
+            bpy.ops.wm.call_menu(name=VIEW3D_MT_even_fill_choice.bl_idname)
+            return {"FINISHED"}
+        return bpy.ops.mesh.edge_face_add()
+
+
+addon_keymaps = []
+
 classes = (
     MESH_OT_even_fill_cdt_adjust,
     MESH_OT_even_fill_cdt,
+    MESH_OT_even_fill_face_choice,
+    VIEW3D_MT_even_fill_choice,
     VIEW3D_PT_even_fill_cdt,
 )
 
@@ -379,8 +417,18 @@ def register():
     bpy.types.Scene.even_fill_cdt_topology = _topology_prop()
     bpy.types.VIEW3D_MT_edit_mesh_faces.append(menu_fn)
 
+    kc = bpy.context.window_manager.keyconfigs.addon
+    if kc:
+        km = kc.keymaps.new(name="Mesh", space_type="EMPTY", region_type="WINDOW")
+        kmi = km.keymap_items.new(MESH_OT_even_fill_face_choice.bl_idname, "F", "PRESS")
+        addon_keymaps.append((km, kmi))
+
 
 def unregister():
+    for km, kmi in addon_keymaps:
+        km.keymap_items.remove(kmi)
+    addon_keymaps.clear()
+
     bpy.types.VIEW3D_MT_edit_mesh_faces.remove(menu_fn)
     if hasattr(bpy.types.Scene, "even_fill_cdt_divisions"):
         del bpy.types.Scene.even_fill_cdt_divisions
